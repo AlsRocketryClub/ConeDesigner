@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "conedesigner"
+version = "0.1.0"
+description = "A Python application for designing nosecones and exporting printable gore sheets"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE" }
+authors = [
+  { name = "ConeDesigner contributors" }
+]
+dependencies = [
+  "numpy>=1.24",
+  "matplotlib>=3.7",
+]
+
+[project.scripts]
+conedesigner = "conedesigner.gui:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["conedesigner*"]

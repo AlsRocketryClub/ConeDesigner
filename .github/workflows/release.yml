@@ -1,0 +1,106 @@
+name: Build release executables
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows executable
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip setuptools wheel pyinstaller
+
+      - name: Install project
+        run: python -m pip install .
+
+      - name: Build Windows executable
+        run: pyinstaller --clean --noconfirm --onefile --windowed --name ConeDesigner main.py
+
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ConeDesigner-Windows
+          path: dist/ConeDesigner.exe
+
+      - name: Attach executable to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/ConeDesigner.exe
+
+  build-appimage:
+    name: Linux AppImage
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fuse libfuse2
+          python -m pip install --upgrade pip setuptools wheel pyinstaller
+
+      - name: Install project
+        run: python -m pip install .
+
+      - name: Build Linux executable
+        run: pyinstaller --clean --noconfirm --onefile --name ConeDesigner main.py
+
+      - name: Create AppImage
+        run: |
+          mkdir -p AppDir/usr/bin AppDir/usr/share/applications
+          cp dist/ConeDesigner AppDir/usr/bin/ConeDesigner
+          cat > AppDir/usr/share/applications/com.github.conedesigner.desktop <<'EOF'
+          [Desktop Entry]
+          Name=ConeDesigner
+          Exec=ConeDesigner
+          Icon=conedesigner
+          Type=Application
+          Categories=Graphics;Engineering;
+          Terminal=false
+          EOF
+          cp AppDir/usr/share/applications/com.github.conedesigner.desktop AppDir/ConeDesigner.desktop
+          cat > AppDir/AppRun <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/ConeDesigner" "$@"
+          EOF
+          chmod +x AppDir/AppRun AppDir/usr/bin/ConeDesigner
+          curl -L "https://github.com/AppImage/AppImageKit/releases/latest/download/appimagetool-x86_64.AppImage" -o appimagetool
+          chmod +x appimagetool
+          ./appimagetool --appimage-extract-and-run AppDir ConeDesigner-x86_64.AppImage
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ConeDesigner-AppImage
+          path: ConeDesigner-x86_64.AppImage
+
+      - name: Attach AppImage to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ConeDesigner-x86_64.AppImage
